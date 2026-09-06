@@ -37,6 +37,11 @@ const migrations: Migration[] = [
     name: "local-agent-effort-rename",
     up: migrateLocalAgentEffortRename,
   },
+  {
+    version: 7,
+    name: "workspace-skill-activation",
+    up: migrateWorkspaceSkillActivation,
+  },
 ];
 
 export function migrateDatabase(sqlite: Database.Database): void {
@@ -81,6 +86,7 @@ function migrateWorkspaceState(sqlite: Database.Database): void {
       base_ref text,
       base_sha text,
       managed text not null default 'false',
+      activated_skill_dirs_json text not null default '[]',
       created_at text not null,
       last_used_at text not null
     );
@@ -113,6 +119,15 @@ function migrateWorkspaceState(sqlite: Database.Database): void {
   addColumnIfMissing(sqlite, "workspace_sessions", "base_ref", "text");
   addColumnIfMissing(sqlite, "workspace_sessions", "base_sha", "text");
   addColumnIfMissing(sqlite, "workspace_sessions", "managed", "text not null default 'false'");
+}
+
+function migrateWorkspaceSkillActivation(sqlite: Database.Database): void {
+  addColumnIfMissing(
+    sqlite,
+    "workspace_sessions",
+    "activated_skill_dirs_json",
+    "text not null default '[]'",
+  );
 }
 
 function migrateOAuthState(sqlite: Database.Database): void {

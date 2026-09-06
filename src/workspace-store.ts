@@ -18,6 +18,7 @@ export interface WorkspaceSession {
   baseRef?: string;
   baseSha?: string;
   managed: boolean;
+  activatedSkillDirs: string[];
   createdAt: string;
   lastUsedAt: string;
 }
@@ -42,6 +43,7 @@ export interface WorkspaceStore {
   }): WorkspaceSession;
   getSession(id: string): WorkspaceSession | undefined;
   touchSession(id: string): void;
+  activateSkillDir(id: string, skillDir: string): void;
   getConversationBinding(
     conversationScopeId: string,
     targetKey: string,
@@ -82,6 +84,7 @@ export class SqliteWorkspaceStore implements WorkspaceStore {
       baseRef: input.baseRef,
       baseSha: input.baseSha,
       managed: input.managed ?? false,
+      activatedSkillDirs: [],
       createdAt: now,
       lastUsedAt: now,
     };
@@ -97,6 +100,7 @@ export class SqliteWorkspaceStore implements WorkspaceStore {
         baseRef: session.baseRef ?? null,
         baseSha: session.baseSha ?? null,
         managed: String(session.managed),
+        activatedSkillDirsJson: "[]",
         createdAt: session.createdAt,
         lastUsedAt: session.lastUsedAt,
       })
@@ -119,6 +123,24 @@ export class SqliteWorkspaceStore implements WorkspaceStore {
     this.database.db
       .update(workspaceSessions)
       .set({ lastUsedAt: new Date().toISOString() })
+      .where(eq(workspaceSessions.id, id))
+      .run();
+  }
+
+  activateSkillDir(id: string, skillDir: string): void {
+    const row = this.database.db
+      .select({ activatedSkillDirsJson: workspaceSessions.activatedSkillDirsJson })
+      .from(workspaceSessions)
+      .where(eq(workspaceSessions.id, id))
+      .get();
+    if (!row) return;
+
+    const activatedSkillDirs = parseActivatedSkillDirs(row.activatedSkillDirsJson);
+    if (activatedSkillDirs.includes(skillDir)) return;
+    activatedSkillDirs.push(skillDir);
+    this.database.db
+      .update(workspaceSessions)
+      .set({ activatedSkillDirsJson: JSON.stringify(activatedSkillDirs) })
       .where(eq(workspaceSessions.id, id))
       .run();
   }
@@ -221,9 +243,20 @@ function rowToWorkspaceSession(row: WorkspaceSessionRow): WorkspaceSession {
     baseRef: row.baseRef ?? undefined,
     baseSha: row.baseSha ?? undefined,
     managed: row.managed === "true",
+    activatedSkillDirs: parseActivatedSkillDirs(row.activatedSkillDirsJson),
     createdAt: row.createdAt,
     lastUsedAt: row.lastUsedAt,
   };
+}
+
+function parseActivatedSkillDirs(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is string => typeof entry === "string");
+  } catch {
+    return [];
+  }
 }
 
 function rowToWorkspaceConversationBinding(
