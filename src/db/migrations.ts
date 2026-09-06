@@ -122,6 +122,11 @@ function migrateWorkspaceState(sqlite: Database.Database): void {
 }
 
 function migrateWorkspaceSkillActivation(sqlite: Database.Database): void {
+  const columns = sqlite.prepare("pragma table_info(workspace_sessions)").all() as Array<{
+    name: string;
+  }>;
+  if (columns.length === 0) return;
+
   addColumnIfMissing(
     sqlite,
     "workspace_sessions",
